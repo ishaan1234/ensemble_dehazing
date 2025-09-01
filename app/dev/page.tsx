@@ -1,17 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import ImageUpload from "@/components/ImageUpload";
 import LoadingState from "@/components/LoadingState";
 import { Settings, Code, Zap, BarChart3, Download, AlertCircle } from "lucide-react";
 import Link from "next/link";
 
-interface ModelResult {
-  model_name: string;
-  processing_time_ms: number;
-  output_image: string;
-}
 
 export default function DevMode() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -19,9 +14,21 @@ export default function DevMode() {
   const [apiUrl, setApiUrl] = useState("https://dehazing-api-sjjbhowdyq-uc.a.run.app");
   const [selectedModel, setSelectedModel] = useState("ensemble");
   const [compareMode, setCompareMode] = useState(false);
-  const [results, setResults] = useState<any>(null);
+  const [results, setResults] = useState<{
+    type: string;
+    data: {
+      output_image?: string;
+      model_used?: string;
+      processing_time_ms?: number;
+      comparison_image?: string;
+      results?: Record<string, { processing_time_ms?: number }>;
+    };
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [apiHealth, setApiHealth] = useState<any>(null);
+  const [apiHealth, setApiHealth] = useState<{
+    status: string;
+    available_models?: string[];
+  } | null>(null);
 
   const models = [
     { value: "ensemble", label: "Ensemble (Best Quality)" },
@@ -43,7 +50,7 @@ export default function DevMode() {
       const data = await response.json();
       setApiHealth(data);
       setError(null);
-    } catch (err) {
+    } catch {
       setError("Failed to connect to API");
       setApiHealth(null);
     }
@@ -89,8 +96,8 @@ export default function DevMode() {
           data: data,
         });
       }
-    } catch (err: any) {
-      setError(err.message || "An error occurred");
+    } catch (err) {
+      setError((err as Error).message || "An error occurred");
     } finally {
       setIsProcessing(false);
     }
@@ -284,13 +291,14 @@ export default function DevMode() {
                         {results.data.model_used}
                       </h3>
                       <button
-                        onClick={() => downloadResult(results.data.output_image, `dehazed_${selectedModel}.jpg`)}
+                        onClick={() => downloadResult(results.data.output_image || '', `dehazed_${selectedModel}.jpg`)}
                         className="flex items-center gap-2 px-4 py-2 rounded-lg glass glass-hover text-white"
                       >
                         <Download className="h-4 w-4" />
                         Download
                       </button>
                     </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={`data:image/jpeg;base64,${results.data.output_image}`}
                       alt="Dehazed"
@@ -299,13 +307,13 @@ export default function DevMode() {
                     <div className="mt-4 grid grid-cols-2 gap-4">
                       <div className="text-center p-3 rounded-lg bg-white/5">
                         <p className="text-2xl font-bold text-gradient">
-                          {results.data.processing_time_ms.toFixed(0)}ms
+                          {results.data.processing_time_ms ? `${results.data.processing_time_ms.toFixed(0)}ms` : 'N/A'}
                         </p>
                         <p className="text-sm text-gray-400">Processing Time</p>
                       </div>
                       <div className="text-center p-3 rounded-lg bg-white/5">
                         <p className="text-2xl font-bold text-gradient">
-                          {(results.data.processing_time_ms / 1000).toFixed(2)}s
+                          {results.data.processing_time_ms ? `${(results.data.processing_time_ms / 1000).toFixed(2)}s` : 'N/A'}
                         </p>
                         <p className="text-sm text-gray-400">Total Time</p>
                       </div>
@@ -317,13 +325,14 @@ export default function DevMode() {
                       <h3 className="text-xl font-bold text-white mb-4">
                         Model Comparison Grid
                       </h3>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={`data:image/jpeg;base64,${results.data.comparison_image}`}
                         alt="Model Comparison"
                         className="w-full rounded-lg"
                       />
                       <button
-                        onClick={() => downloadResult(results.data.comparison_image, "model_comparison.jpg")}
+                        onClick={() => downloadResult(results.data.comparison_image || '', "model_comparison.jpg")}
                         className="mt-4 flex items-center gap-2 px-4 py-2 rounded-lg glass glass-hover text-white mx-auto"
                       >
                         <Download className="h-4 w-4" />
@@ -336,19 +345,22 @@ export default function DevMode() {
                         Performance Metrics
                       </h3>
                       <div className="space-y-3">
-                        {Object.entries(results.data.results || {}).map(([model, data]: [string, any]) => (
-                          <div key={model} className="flex items-center justify-between p-3 rounded-lg bg-white/5">
-                            <span className="text-white font-medium">{model}</span>
-                            <span className="text-purple-400">
-                              {data?.processing_time_ms ? `${data.processing_time_ms.toFixed(0)}ms` : 'N/A'}
-                            </span>
-                          </div>
-                        ))}
+                        {Object.entries(results.data.results || {}).map(([model, data]) => {
+                          const modelData = data as { processing_time_ms?: number };
+                          return (
+                            <div key={model} className="flex items-center justify-between p-3 rounded-lg bg-white/5">
+                              <span className="text-white font-medium">{model}</span>
+                              <span className="text-purple-400">
+                                {modelData?.processing_time_ms ? `${modelData.processing_time_ms.toFixed(0)}ms` : 'N/A'}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                       <div className="mt-4 text-center p-3 rounded-lg bg-purple-500/20">
                         <p className="text-sm text-gray-300">Total Processing Time</p>
                         <p className="text-2xl font-bold text-gradient">
-                          {results.data.processing_time_ms.toFixed(0)}ms
+                          {results.data.processing_time_ms ? `${results.data.processing_time_ms.toFixed(0)}ms` : 'N/A'}
                         </p>
                       </div>
                     </div>

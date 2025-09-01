@@ -95,6 +95,7 @@ export default function ImageUpload({ onImageSelect, className }: ImageUploadPro
             className="relative rounded-2xl overflow-hidden glass"
           >
             <div className="relative aspect-video">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={preview}
                 alt="Preview"

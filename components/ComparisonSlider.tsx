@@ -6,7 +6,7 @@ import {
   ReactCompareSliderImage,
 } from "react-compare-slider";
 import { motion } from "framer-motion";
-import { Download, Maximize2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ComparisonSliderProps {
